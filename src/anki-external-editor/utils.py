@@ -6,7 +6,11 @@ RE_ESCAPED_END = re.compile(r".*?(\\*)$")
 
 
 def is_executable(cmd):
-    return os.path.exists(cmd) and os.access(cmd, os.X_OK)
+    if not os.path.exists(cmd):
+        return False
+    if sys.platform == "win32":
+        return True
+    return os.access(cmd, os.X_OK)
 
 
 def escaping_end(word):
@@ -21,15 +25,25 @@ def split_exec_options(cmd):
     executable = ""
     options = ""
 
+    # On Windows, backslash is a path separator, not an escape character.
+    use_backslash_escape = sys.platform != "win32"
     escape = False
+    quote = None
     for char in cmd:
         if options:
             options += char
         elif escape:
             escape = False
             executable += char
-        elif char == "\\":
+        elif quote:
+            if char == quote:
+                quote = None
+            else:
+                executable += char
+        elif use_backslash_escape and char == "\\":
             escape = True
+        elif char in ('"', "'"):
+            quote = char
         elif char == " ":
             options += char
         else:
@@ -42,7 +56,6 @@ def find_executable(cmd):
 
     executable, options = split_exec_options(cmd)
 
-    # shortcicuit is already a valid abs or rel path
     if os.path.dirname(executable):
         if is_executable(executable):
             return cmd
@@ -56,6 +69,7 @@ def find_executable(cmd):
             path = os.defpath
     if not path:
         return None
+
     path = os.fsdecode(path)
     path = path.split(os.pathsep)
 
@@ -73,13 +87,9 @@ def find_executable(cmd):
     else:
         filenames = [executable]
 
-    seen = set()
     for dir in path:
-        if not dir in seen:
-            seen.add(dir)
-            for filename in filenames:
-                filepath = os.path.join(dir, filename)
-                if is_executable(filepath):
-                    return filepath + options
+        for filename in filenames:
+            filepath = os.path.join(dir, filename)
+            if is_executable(filepath):
+                return filepath + options
     return None
-
