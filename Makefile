@@ -7,7 +7,7 @@ DEV_REQUIREMENTS = requirements.txt
 export VERSION := $(shell git describe|awk -F"[-.]" '                  \
 	{print $$1 "." $$2 "." $$3 + $$4}' 2>/dev/null || echo 0.0.1)
 
-.PHONY: help tests echo tdd
+.PHONY: help tests echo tdd check
 
 
 help:  ## Show this help.
@@ -43,6 +43,10 @@ clean:  ## Deletes old artifacts
 
 tests: deps  ## run tests with PyTest
 	python -m pytest --doctest-modules $(TESTS)
+
+
+check:  ## run the button and shortcut in a throwaway Anki (not your profile)
+	python3 tools/check_in_anki.py
 
 
 tdd: deps  ## run tests on filesystem events
