@@ -19,12 +19,13 @@ the `htmlEdit` command or opens the `onAdvanced` menu. The add-on did nothing.
   comes back unchanged.
 - A missing editor or one that exits non-zero shows a warning instead of silently changing nothing (macOS's
   `/usr/bin/vim -gf` exits 2 at once, having no GUI).
-- Only the standard (legacy) editor, which the Browser and the Add window build by default. The experimental new
-  editor (`NewEditor`) has no `note` object; there the button only shows a tooltip.
+- Only the standard (legacy) editor, which the Browser, the Add window and Edit Current build by default. The
+  experimental new editor (`NewEditor`, also opened by holding Shift while opening those windows) has no `note` object;
+  there the ✎ button still shows, but only says in a tooltip that it needs the standard editor.
 
 **Consequences.** Anki waits while the external editor is open, as before. `tools/check_in_anki.py` (`make check`)
-proves the button, the shortcut (real key press and mouse click), the Add window, an unchanged result and a failing
-editor in a throwaway Anki.
+proves, in a throwaway Anki, the shortcut (a real key press) and the button (a real mouse click) in the Browser, the
+Add window and Edit Current, an unchanged result and a failing editor (no save), and the tooltip in the new editor.
 
 **Revisit when** Anki makes the new editor the default, or drops `addButton`/`editor_did_init_buttons`.
 

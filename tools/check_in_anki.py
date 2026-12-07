@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the add-on inside a real (throwaway) Anki: the ✎ button and the shortcut open a field in an external editor
-(a fake one), in the Browser and in the Add window, and what it saves reaches the note. tests/ covers the pure logic.
+(a fake one), in the Browser, the Add window and Edit Current, and what it saves reaches the note; in Anki's new editor
+it only shows a tooltip. tests/ covers the pure logic.
 
     python3 tools/check_in_anki.py [--anki PATH] [--addon-folder NAME] [--keep]
 
