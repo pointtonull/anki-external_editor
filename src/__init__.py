@@ -2,9 +2,8 @@ import io
 import os
 import tempfile
 import subprocess
-import sys
 
-from .utils import is_executable, find_executable
+from .utils import is_executable, find_command, vim_has_gui
 try:
     from aqt import gui_hooks, mw
     from aqt.operations.note import update_note
@@ -23,10 +22,11 @@ def get_config():
 
 
 def get_editor():
+    """The editor's argv without the file: the executable (whose path may hold spaces) and its options."""
     config = get_config()
     user_choice = config.get("editor")
     if is_executable(user_choice):
-        return user_choice
+        return [user_choice]
     editors = [
         user_choice,
         user_choice + ".exe",
@@ -39,10 +39,13 @@ def get_editor():
         "atom.exe",
         "gedit",
     ]
-    if sys.platform == "darwin":
-        editors.append("open -t")
+    # `open -t` is not a guess: it returns before the file is edited, so nothing would change, silently.
     for editor in editors:
-        command = find_executable(editor)
+        # Only a vim built with a GUI can run `-g`; macOS's own /usr/bin/vim cannot and exits 2 at once.
+        # Asked only when the guess gets this far, so a configured editor never pays for the probe.
+        if editor == "vim -gf" and not vim_has_gui():
+            continue
+        command = find_command(editor)
         if command:
             return command
 
@@ -51,20 +54,23 @@ def get_editor():
 
 def edit(text):
     editor = get_editor()
-    filename = tempfile.mktemp(suffix=".html")
 
-    with io.open(filename, 'w', encoding='utf-8') as file:
-        file.write(text)
+    # The field's contents go in a private (0700) directory that is removed on every way out, the
+    # editor's own side files (backups, swap) with the field's file; mktemp left both behind.
+    with tempfile.TemporaryDirectory(prefix="anki-external-editor-") as directory:
+        filename = os.path.join(directory, "field.html")
 
-    cmd_list = editor.split() + [filename]
-    proc = subprocess.Popen(cmd_list, close_fds=True)
-    proc.communicate()
-    if proc.returncode:
-        raise RuntimeError("The editor ({}) exited with code {}, so the field was "
-                           "left as it was.".format(editor, proc.returncode))
+        with io.open(filename, 'w', encoding='utf-8') as file:
+            file.write(text)
 
-    with io.open(filename, 'r', encoding='utf-8') as file:
-        return file.read()
+        proc = subprocess.Popen(editor + [filename], close_fds=True)
+        proc.communicate()
+        if proc.returncode:
+            raise RuntimeError("The editor ({}) exited with code {}, so the field was "
+                               "left as it was.".format(subprocess.list2cmdline(editor), proc.returncode))
+
+        with io.open(filename, 'r', encoding='utf-8') as file:
+            return file.read()
 
 
 def edit_field_externally(editor):

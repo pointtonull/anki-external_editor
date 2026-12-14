@@ -4,7 +4,7 @@ import sys
 from pytest import fixture
 
 from src.utils import (
-    find_executable,
+    find_command,
     is_executable,
     split_exec_options,
     escaping_end,
@@ -24,7 +24,7 @@ ENVS = [
             "os.environ": {"PATHEXT": WINDOWS_PATHEXT, "PATH": FAKE_PATH},
             "os.pathsep": ";",
         },
-        "result_end": "code.exe --wait",
+        "result_end": ["code.exe", "--wait"],
     },
     {
         "os": "Linux",
@@ -34,7 +34,7 @@ ENVS = [
             "os.environ": {"PATH": FAKE_PATH},
             "os.pathsep": ":",
         },
-        "result_end": "code --wait",
+        "result_end": ["code", "--wait"],
     },
 ]
 
@@ -53,20 +53,22 @@ def env_case(request, mocker):
     return request.param
 
 
-def test__find_executable__find_python():
+def test__find_command__find_python():
     # We know python is installed
-    python_path = find_executable("python")
-    assert python_path
-    assert python_path != "python"
+    command = find_command("python")
+    assert command
+    assert command[0] != "python"
+    assert len(command) == 1
 
 
-def test__find_executable__find_extensions(env_case):
+def test__find_command__find_extensions(env_case):
     answer = env_case["result_end"]
     cmd = env_case["cmd"]
 
-    result = find_executable(cmd)
+    result = find_command(cmd)
 
-    assert result.endswith(answer)
+    assert result[0].endswith(answer[0])
+    assert result[1:] == answer[1:]
 
 
 @fixture(params=OPTIONS)
@@ -91,10 +93,29 @@ def test__split_exec_options(with_options):
     assert good_options == options
 
 
-def test__find_executable__with_arguments(env_case):
+def test__find_command__with_arguments(env_case):
     cmd = env_case["cmd"]
     answer = env_case["result_end"]
 
-    result = find_executable(cmd)
+    result = find_command(cmd)
 
-    assert result.endswith(answer)
+    assert result[0].endswith(answer[0])
+    assert result[1:] == answer[1:]
+
+
+def test__find_command__keeps_a_path_with_spaces_whole(tmp_path):
+    # The executable and its options are separate items, so a space inside the path is not a split point.
+    directory = tmp_path / "Program Files" / "My Editor"
+    directory.mkdir(parents=True)
+    editor = directory / "editor"
+    editor.write_text("#!/bin/sh\n")
+    editor.chmod(0o755)
+
+    escaped = str(editor).replace(" ", "\\ ")
+    assert find_command(escaped) == [str(editor)]
+    assert find_command(escaped + " --wait -x") == [str(editor), "--wait", "-x"]
+
+
+def test__find_command__nothing_found():
+    assert find_command("no-such-editor --wait") is None
+    assert find_command("/no/such dir/editor --wait") is None
